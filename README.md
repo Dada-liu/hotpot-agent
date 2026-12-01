@@ -176,8 +176,3 @@ M6 已完成：Web 端交互完善——运行中发送默认进入 next-turn �
 4. 本地手动发布：先 `npm login`，再执行 `pnpm publish:npm`。
 
 `artifacts/` 是本地 tarball 目录，不提交。发布产物只包含 `dist/bin.js`、`dist/web/**`、`README.md` 与 `LICENSE`。
-
-## 已知问题（TODO）
-
-- **掉窗全量重连后 composer 的回合状态无法重建**：`turn(start/end)` 是瞬态 wire 事件不落盘，掉窗全量重放（`loadSession` 路径，见 `packages/server/src/session-manager.ts` 的 `subscribeResuming`）只重放 durable 日志。后果：① 繁忙会话（事件超出 hub 2000 条留存窗口）运行中刷新页面，客户端 `turn` 停在初始 `idle`——composer 显示普通发送模式，没有队列条与取消按钮；服务端仍以 `holder.running` 为准把发送排入 next-turn（不会误跑新回合），但排队消息在下次快照刷新前不可见、也无法取消；② 断线错过 `turn(end)` 且掉出窗口后，客户端 `turn` 卡在 `running`——composer 显示排队提示与取消按钮，而服务端实际空闲，发送会正常开启新回合（取消按钮为无效展示）。修复方向：订阅对账时以 `holder.running` 为权威，向本订阅者 `hub.replay` 合成缺失的 `turn(start/end)`（sink-only，模式 B，参考已移除的旧合成 `turn(end)` 机制）。关联缺口：plan 审批等待态同样依赖瞬态 `plan`/`approval` 事件，掉窗重连后审批入口不恢复（服务端 parked promise 仍在等待）。待排期修复，改进建议见 [P1-5](./docs/improvement-report-2026-10-26.md#p1-5重连与首次订阅不能完整重建会话事实)。
-
